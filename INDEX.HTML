@@ -1,0 +1,3769 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Audio Test Log Analyzer</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-zoom@2.2.0/dist/chartjs-plugin-zoom.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+
+<style>
+
+:root{
+    --bg:#0b1120;
+    --panel:#121a2b;
+    --panel2:#182235;
+    --border:#27344d;
+
+    --text:#f1f5f9;
+    --muted:#94a3b8;
+
+    --blue:#3b82f6;
+    --green:#22c55e;
+    --red:#ef4444;
+    --orange:#f59e0b;
+    --purple:#8b5cf6;
+}
+
+*{
+    box-sizing:border-box;
+}
+
+body{
+    margin:0;
+    font-family:Arial, Helvetica, sans-serif;
+    background:var(--bg);
+    color:var(--text);
+}
+
+button,
+input,
+select{
+    font-family:inherit;
+}
+
+button{
+    cursor:pointer;
+}
+
+/* =========================================================
+   START SCREEN
+========================================================= */
+
+#startScreen{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:30px;
+}
+
+.start-container{
+    width:min(850px,100%);
+}
+
+.start-title{
+    text-align:center;
+    margin-bottom:30px;
+}
+
+.start-title h1{
+    margin:0;
+    font-size:34px;
+}
+
+.start-title p{
+    color:var(--muted);
+    margin-top:10px;
+}
+
+.model-selection{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:15px;
+    margin-bottom:20px;
+}
+
+.model-btn{
+    border:2px solid var(--border);
+    background:var(--panel);
+    color:white;
+    padding:20px;
+    border-radius:12px;
+    font-size:20px;
+    font-weight:bold;
+    transition:.2s;
+}
+
+.model-btn:hover{
+    border-color:var(--blue);
+}
+
+.model-btn.active{
+    background:var(--blue);
+    border-color:#60a5fa;
+}
+
+.upload-zone{
+    background:var(--panel);
+    border:2px dashed var(--border);
+    border-radius:16px;
+    padding:60px 30px;
+    text-align:center;
+    transition:.2s;
+}
+
+.upload-zone.dragover{
+    border-color:var(--blue);
+    background:#13213b;
+}
+
+.upload-icon{
+    font-size:55px;
+    margin-bottom:15px;
+}
+
+.upload-zone h2{
+    margin:0 0 10px;
+}
+
+.upload-zone p{
+    color:var(--muted);
+}
+
+.upload-buttons{
+    margin-top:25px;
+    display:flex;
+    gap:12px;
+    justify-content:center;
+    flex-wrap:wrap;
+}
+
+.primary-btn{
+    background:var(--blue);
+    color:white;
+    border:none;
+    padding:12px 24px;
+    border-radius:8px;
+    font-weight:bold;
+}
+
+.secondary-btn{
+    background:var(--panel2);
+    color:white;
+    border:1px solid var(--border);
+    padding:12px 24px;
+    border-radius:8px;
+}
+
+#fileInput{
+    display:none;
+}
+
+/* =========================================================
+   APP
+========================================================= */
+
+#app{
+    display:none;
+    min-height:100vh;
+}
+
+header{
+    height:70px;
+    background:var(--panel);
+    border-bottom:1px solid var(--border);
+
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    padding:0 22px;
+}
+
+.header-left{
+    display:flex;
+    align-items:center;
+    gap:15px;
+}
+
+.header-title{
+    font-size:20px;
+    font-weight:bold;
+}
+
+.model-badge{
+    background:var(--blue);
+    padding:5px 10px;
+    border-radius:6px;
+    font-size:13px;
+    font-weight:bold;
+}
+
+.back-btn{
+    background:transparent;
+    color:white;
+    border:1px solid var(--border);
+    padding:8px 14px;
+    border-radius:7px;
+}
+
+.main-layout{
+    display:grid;
+    grid-template-columns:420px 1fr;
+    min-height:calc(100vh - 70px);
+}
+
+/* =========================================================
+   SIDEBAR
+========================================================= */
+
+.sidebar{
+    background:var(--panel);
+    border-right:1px solid var(--border);
+    overflow:auto;
+}
+
+.sidebar-header{
+    padding:18px;
+    border-bottom:1px solid var(--border);
+}
+
+.sidebar-header h3{
+    margin:0 0 15px;
+}
+
+.search-input{
+    width:100%;
+    padding:11px;
+    border-radius:7px;
+    border:1px solid var(--border);
+    background:var(--bg);
+    color:white;
+}
+
+.filter-row{
+    display:flex;
+    gap:7px;
+    margin-top:10px;
+}
+
+.filter-btn{
+    flex:1;
+    padding:8px;
+    border-radius:6px;
+    border:1px solid var(--border);
+    background:var(--panel2);
+    color:white;
+}
+
+.filter-btn.active{
+    background:var(--blue);
+}
+
+.station-select{
+    width:100%;
+    margin-top:10px;
+    padding:10px;
+    border-radius:7px;
+    background:var(--bg);
+    color:white;
+    border:1px solid var(--border);
+}
+
+.table-header,
+.unit-row{
+    display:grid;
+    grid-template-columns:45px 1.3fr 1fr 70px;
+    gap:6px;
+    align-items:center;
+}
+
+.table-header{
+    padding:10px;
+    font-size:11px;
+    color:var(--muted);
+    border-bottom:1px solid var(--border);
+}
+
+.unit-row{
+    padding:12px 10px;
+    border-bottom:1px solid #1d293d;
+    cursor:pointer;
+    font-size:12px;
+}
+
+.unit-row:hover{
+    background:var(--panel2);
+}
+
+.unit-row.active{
+    background:#1c3155;
+}
+
+.status{
+    text-align:center;
+    padding:4px 6px;
+    border-radius:5px;
+    font-size:10px;
+    font-weight:bold;
+}
+
+.status.pass{
+    background:#14532d;
+    color:#86efac;
+}
+
+.status.ng{
+    background:#7f1d1d;
+    color:#fca5a5;
+}
+
+.ng-details{
+    grid-column:2 / 5;
+    color:#fca5a5;
+    font-size:10px;
+    margin-top:3px;
+}
+
+/* =========================================================
+   MAIN
+========================================================= */
+
+.content{
+    padding:20px;
+    overflow:auto;
+}
+
+.top-controls{
+    display:flex;
+    justify-content:space-between;
+    gap:15px;
+    flex-wrap:wrap;
+    margin-bottom:18px;
+}
+
+.view-buttons{
+    display:flex;
+    gap:8px;
+}
+
+.view-btn{
+    background:var(--panel);
+    border:1px solid var(--border);
+    color:white;
+    padding:9px 14px;
+    border-radius:7px;
+}
+
+.view-btn.active{
+    background:var(--blue);
+}
+
+.info-bar{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:15px;
+
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+    gap:15px;
+
+    margin-bottom:18px;
+}
+
+.info-item{
+    display:flex;
+    flex-direction:column;
+}
+
+.info-label{
+    font-size:11px;
+    color:var(--muted);
+}
+
+.info-value{
+    font-size:21px;
+    font-weight:bold;
+    margin-top:4px;
+}
+
+/* =========================================================
+   DIAGNOSTICS
+========================================================= */
+
+.diagnostics{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    margin-bottom:18px;
+    overflow:hidden;
+}
+
+.diagnostics-header{
+    padding:12px 15px;
+    display:flex;
+    justify-content:space-between;
+    cursor:pointer;
+}
+
+.diagnostics-body{
+    padding:0 15px 15px;
+    font-size:12px;
+    color:var(--muted);
+}
+
+.diag-item{
+    padding:5px 0;
+}
+
+.diag-success{
+    color:#86efac;
+}
+
+.diag-warning{
+    color:#fbbf24;
+}
+
+.diag-error{
+    color:#fca5a5;
+}
+
+/* =========================================================
+   GRAPHS
+========================================================= */
+
+.graph-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(450px,1fr));
+    gap:18px;
+}
+
+.graph-card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:12px;
+    overflow:hidden;
+}
+
+.graph-header{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    padding:13px 15px;
+    border-bottom:1px solid var(--border);
+}
+
+.graph-title{
+    font-weight:bold;
+}
+
+.graph-controls{
+    display:flex;
+    gap:5px;
+}
+
+.graph-controls button{
+    background:var(--panel2);
+    border:1px solid var(--border);
+    color:white;
+    padding:5px 8px;
+    border-radius:5px;
+}
+
+.chart-container{
+    height:330px;
+    padding:12px;
+}
+
+/* =========================================================
+   UNIT DETAILS
+========================================================= */
+
+.unit-details{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:20px;
+    margin-bottom:20px;
+}
+
+.detail-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:18px;
+}
+
+.parameter-table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:12px;
+}
+
+.parameter-table th,
+.parameter-table td{
+    padding:9px;
+    border-bottom:1px solid var(--border);
+    text-align:left;
+}
+
+.parameter-table th{
+    color:var(--muted);
+}
+
+/* =========================================================
+   STATION SUMMARY
+========================================================= */
+
+.station-grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+    gap:15px;
+}
+
+.station-card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:18px;
+}
+
+.station-card h3{
+    margin-top:0;
+}
+
+.station-stat{
+    display:flex;
+    justify-content:space-between;
+    margin-top:8px;
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media(max-width:1000px){
+
+    .main-layout{
+        grid-template-columns:1fr;
+    }
+
+    .sidebar{
+        max-height:500px;
+        border-right:none;
+        border-bottom:1px solid var(--border);
+    }
+
+}
+
+@media(max-width:600px){
+
+    .model-selection{
+        grid-template-columns:1fr;
+    }
+
+    .graph-grid{
+        grid-template-columns:1fr;
+    }
+
+    .graph-card{
+        min-width:0;
+    }
+
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- =====================================================
+     START SCREEN
+===================================================== -->
+
+<div id="startScreen">
+
+<div class="start-container">
+
+<div class="start-title">
+
+<h1>🎧 AUDIO TEST LOG ANALYZER</h1>
+
+<p>
+Upload your Audio Test CSV or LOG file. Select the product model first.
+</p>
+
+</div>
+
+<div class="model-selection">
+
+<button class="model-btn" data-model="XUA4">
+XUA4
+</button>
+
+<button class="model-btn" data-model="BLA4">
+BLA4
+</button>
+
+<button class="model-btn" data-model="2RS4">
+2RS4
+</button>
+
+</div>
+
+<div
+class="upload-zone"
+id="uploadZone"
+>
+
+<div class="upload-icon">
+📂
+</div>
+
+<h2>Drop Audio Test File Here</h2>
+
+<p>
+Supports CSV and LOG files
+</p>
+
+<div class="upload-buttons">
+
+<button
+class="primary-btn"
+id="browseBtn"
+>
+Browse File
+</button>
+
+</div>
+
+<input
+type="file"
+id="fileInput"
+accept=".csv,.log,.txt"
+/>
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- =====================================================
+     MAIN APP
+===================================================== -->
+
+<div id="app">
+
+<header>
+
+<div class="header-left">
+
+<button
+class="back-btn"
+id="backBtn"
+>
+← New Analysis
+</button>
+
+<div class="header-title">
+AUDIO TEST LOG ANALYZER
+</div>
+
+<div
+class="model-badge"
+id="modelBadge"
+>
+MODEL
+</div>
+
+</div>
+
+</header>
+
+
+<div class="main-layout">
+
+<!-- =================================================
+     SIDEBAR
+================================================= -->
+
+<div class="sidebar">
+
+<div class="sidebar-header">
+
+<h3>
+Units
+</h3>
+
+<input
+class="search-input"
+id="searchInput"
+placeholder="Search SN / PCBA..."
+/>
+
+<div class="filter-row">
+
+<button
+class="filter-btn active"
+data-filter="ALL"
+>
+ALL
+</button>
+
+<button
+class="filter-btn"
+data-filter="PASS"
+>
+PASS
+</button>
+
+<button
+class="filter-btn"
+data-filter="NG"
+>
+NG
+</button>
+
+</div>
+
+<select
+id="stationFilter"
+class="station-select"
+>
+
+<option value="ALL">
+All Stations
+</option>
+
+</select>
+
+</div>
+
+<div class="table-header">
+
+<div>#</div>
+
+<div>PCBA / SN</div>
+
+<div>STATION</div>
+
+<div>STATUS</div>
+
+</div>
+
+<div id="unitList"></div>
+
+</div>
+
+
+<!-- =================================================
+     CONTENT
+================================================= -->
+
+<div class="content">
+
+<div class="top-controls">
+
+<div class="view-buttons">
+
+<button
+class="view-btn active"
+data-view="unit"
+>
+UNIT VIEW
+</button>
+
+<button
+class="view-btn"
+data-view="station"
+>
+STATION SUMMARY
+</button>
+
+</div>
+
+</div>
+
+
+<!-- SUMMARY -->
+
+<div
+class="info-bar"
+id="infoBar"
+></div>
+
+
+<!-- DIAGNOSTICS -->
+
+<div class="diagnostics">
+
+<div
+class="diagnostics-header"
+id="diagToggle"
+>
+
+<strong>
+Upload Diagnostics
+</strong>
+
+<span>
+▼
+</span>
+
+</div>
+
+<div
+class="diagnostics-body"
+id="diagnosticsBody"
+></div>
+
+</div>
+
+
+<!-- UNIT VIEW -->
+
+<div id="unitView">
+
+<div
+class="unit-details"
+id="unitDetails"
+>
+
+Select a unit from the sidebar.
+
+</div>
+
+<div
+class="graph-grid"
+id="graphGrid"
+></div>
+
+</div>
+
+
+<!-- STATION VIEW -->
+
+<div
+id="stationView"
+style="display:none;"
+>
+
+<div
+class="station-grid"
+id="stationGrid"
+></div>
+
+</div>
+
+</div>
+
+</div>
+
+</div>
+
+
+<script>
+
+/* =========================================================
+   GLOBAL VARIABLES
+========================================================= */
+
+let selectedModel = null;
+
+let units = [];
+
+let measurementGroups = {};
+
+let activeFilter = "ALL";
+
+let activeStation = "ALL";
+
+let activeUnit = null;
+
+let charts = {};
+
+let diagnostics = [];
+
+
+/* =========================================================
+   SPECIFICATIONS
+
+   IMPORTANT:
+
+   Replace/add your exact frequency specifications here.
+
+   Format:
+
+   parameter : {
+       frequency : {
+           ll: number,
+           ul: number
+       }
+   }
+
+========================================================= */
+
+const MASTER_SPECS = {
+
+    XUA4: {
+
+        "MIC SEAL": {
+            defaultLL: 25,
+            defaultUL: 100
+        },
+
+        "MIC FR": {
+            defaultLL: null,
+            defaultUL: null
+        },
+
+        "MIC THD": {
+            defaultLL: 0,
+            defaultUL: null
+        },
+
+        "SPK FR": {
+            defaultLL: null,
+            defaultUL: null
+        },
+
+        "SPK RB": {
+            defaultLL: 0,
+            defaultUL: null
+        },
+
+        "SPK THD": {
+            defaultLL: 0,
+            defaultUL: null
+        }
+
+    },
+
+
+    BLA4: {
+
+        "MIC SEAL": {
+            defaultLL: 25,
+            defaultUL: 100
+        },
+
+        "MIC FR": {
+            defaultLL: null,
+            defaultUL: null
+        },
+
+        "MIC THD": {
+            defaultLL: 0,
+            defaultUL: null
+        },
+
+        "SPK FR": {
+            defaultLL: null,
+            defaultUL: null
+        },
+
+        "SPK RB": {
+            defaultLL: 0,
+            defaultUL: null
+        },
+
+        "SPK THD": {
+            defaultLL: 0,
+            defaultUL: null
+        }
+
+    },
+
+
+    "2RS4": {
+
+        "MIC SEAL": {
+            defaultLL: 25,
+            defaultUL: 100
+        },
+
+        "MIC FR": {
+            defaultLL: null,
+            defaultUL: null
+        },
+
+        "MIC THD": {
+            defaultLL: 0,
+            defaultUL: null
+        },
+
+        "SPK FR": {
+            defaultLL: null,
+            defaultUL: null
+        },
+
+        "SPK RB": {
+            defaultLL: 0,
+            defaultUL: null
+        },
+
+        "SPK THD": {
+            defaultLL: 0,
+            defaultUL: null
+        }
+
+    }
+
+};
+
+
+/* =========================================================
+   MODEL SELECTION
+========================================================= */
+
+document
+.querySelectorAll(".model-btn")
+.forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        document
+        .querySelectorAll(".model-btn")
+        .forEach(btn => btn.classList.remove("active"));
+
+        button.classList.add("active");
+
+        selectedModel = button.dataset.model;
+
+    });
+
+});
+
+
+/* =========================================================
+   FILE UPLOAD
+========================================================= */
+
+const uploadZone =
+document.getElementById("uploadZone");
+
+const fileInput =
+document.getElementById("fileInput");
+
+
+document
+.getElementById("browseBtn")
+.addEventListener("click", () => {
+
+    if(!selectedModel){
+
+        alert(
+            "Please select a product model first."
+        );
+
+        return;
+    }
+
+    fileInput.click();
+
+});
+
+
+fileInput.addEventListener(
+    "change",
+    event => {
+
+        const file =
+        event.target.files[0];
+
+        if(file){
+
+            processFile(file);
+
+        }
+
+    }
+);
+
+
+/* =========================================================
+   DRAG DROP
+========================================================= */
+
+["dragenter","dragover"]
+.forEach(eventName => {
+
+    uploadZone.addEventListener(
+        eventName,
+        event => {
+
+            event.preventDefault();
+
+            uploadZone
+            .classList
+            .add("dragover");
+
+        }
+    );
+
+});
+
+
+["dragleave","drop"]
+.forEach(eventName => {
+
+    uploadZone.addEventListener(
+        eventName,
+        event => {
+
+            event.preventDefault();
+
+            uploadZone
+            .classList
+            .remove("dragover");
+
+        }
+    );
+
+});
+
+
+uploadZone.addEventListener(
+    "drop",
+    event => {
+
+        if(!selectedModel){
+
+            alert(
+                "Please select a product model first."
+            );
+
+            return;
+
+        }
+
+        const file =
+        event.dataTransfer.files[0];
+
+        if(file){
+
+            processFile(file);
+
+        }
+
+    }
+);
+
+
+/* =========================================================
+   PROCESS FILE
+========================================================= */
+
+function processFile(file){
+
+    diagnostics = [];
+
+    addDiagnostic(
+        "success",
+        `File selected: ${file.name}`
+    );
+
+
+    const reader = new FileReader();
+
+
+    reader.onload = event => {
+
+        const text =
+        event.target.result;
+
+
+        try{
+
+            let records =
+            parseUploadedData(
+                text,
+                file.name
+            );
+
+
+            if(
+                !records ||
+                records.length === 0
+            ){
+
+                addDiagnostic(
+                    "error",
+                    "No usable records were detected."
+                );
+
+                showApp();
+
+                renderDiagnostics();
+
+                return;
+
+            }
+
+
+            analyzeRecords(records);
+
+            showApp();
+
+
+        }
+        catch(error){
+
+            console.error(error);
+
+            addDiagnostic(
+                "error",
+                "Unexpected error while processing file: "
+                +
+                error.message
+            );
+
+            showApp();
+
+        }
+
+    };
+
+
+    reader.readAsText(file);
+
+}
+
+
+/* =========================================================
+   PARSE DATA
+========================================================= */
+
+function parseUploadedData(
+    text,
+    filename
+){
+
+    const lowerName =
+    filename.toLowerCase();
+
+
+    /* CSV */
+
+    if(
+        lowerName.endsWith(".csv")
+    ){
+
+        addDiagnostic(
+            "success",
+            "CSV format detected."
+        );
+
+
+        const result =
+        Papa.parse(
+            text,
+            {
+                header:true,
+                skipEmptyLines:true
+            }
+        );
+
+
+        if(result.errors.length){
+
+            addDiagnostic(
+                "warning",
+                `${result.errors.length} CSV parsing warning(s) detected.`
+            );
+
+        }
+
+
+        return result.data;
+
+    }
+
+
+    /* LOG / TEXT */
+
+    addDiagnostic(
+        "success",
+        "Text/LOG format detected."
+    );
+
+
+    return parseLogFile(text);
+
+}
+
+
+/* =========================================================
+   SIMPLE LOG PARSER
+
+   This handles lines like:
+
+   PCBA = XXXXX
+   StationIP = 192.168.x.x
+   MIC_FR_100 = -35.5
+
+========================================================= */
+
+function parseLogFile(text){
+
+    const lines =
+    text.split(/\r?\n/);
+
+
+    const records = [];
+
+    let currentRecord = {};
+
+
+    lines.forEach(line => {
+
+        line = line.trim();
+
+
+        if(!line){
+
+            return;
+
+        }
+
+
+        const match =
+        line.match(
+            /^(.+?)\s*[:=]\s*(.+)$/
+        );
+
+
+        if(match){
+
+            const key =
+            match[1].trim();
+
+            const value =
+            match[2].trim();
+
+
+            if(
+                isUnitIdentifier(key)
+                &&
+                Object.keys(currentRecord).length > 0
+            ){
+
+                records.push(
+                    currentRecord
+                );
+
+                currentRecord = {};
+
+            }
+
+
+            currentRecord[key] =
+            value;
+
+        }
+
+    });
+
+
+    if(
+        Object.keys(currentRecord).length > 0
+    ){
+
+        records.push(
+            currentRecord
+        );
+
+    }
+
+
+    return records;
+
+}
+
+
+/* =========================================================
+   IDENTIFIER DETECTION
+========================================================= */
+
+function isUnitIdentifier(key){
+
+    const normalized =
+    normalizeName(key);
+
+
+    return [
+
+        "PCBA",
+        "SN",
+        "SERIALNUMBER",
+        "SERIAL"
+
+    ]
+    .includes(normalized);
+
+}
+
+
+function normalizeName(value){
+
+    return String(value || "")
+
+    .toUpperCase()
+
+    .replace(/[\s_\-./\\]/g,"");
+
+}
+
+
+/* =========================================================
+   ANALYZE RECORDS
+========================================================= */
+
+function analyzeRecords(records){
+
+    units = [];
+
+    measurementGroups = {};
+
+
+    if(!records.length){
+
+        addDiagnostic(
+            "error",
+            "No records available for analysis."
+        );
+
+        return;
+
+    }
+
+
+    const headers =
+    collectHeaders(records);
+
+
+    addDiagnostic(
+        "success",
+        `${headers.length} unique columns detected.`
+    );
+
+
+    const identifiers =
+    detectIdentifierColumns(headers);
+
+
+    if(!identifiers.unit){
+
+        addDiagnostic(
+            "warning",
+            "No PCBA/SN column was confidently detected. Generated row IDs will be used."
+        );
+
+    }
+    else{
+
+        addDiagnostic(
+            "success",
+            `Unit identifier column detected: ${identifiers.unit}`
+        );
+
+    }
+
+
+    if(identifiers.station){
+
+        addDiagnostic(
+            "success",
+            `Station column detected: ${identifiers.station}`
+        );
+
+    }
+    else{
+
+        addDiagnostic(
+            "warning",
+            "No StationIP column detected."
+        );
+
+    }
+
+
+    headers.forEach(header => {
+
+        const group =
+        detectMeasurementGroup(header);
+
+
+        if(group){
+
+            if(
+                !measurementGroups[group]
+            ){
+
+                measurementGroups[group] = [];
+
+            }
+
+
+            measurementGroups[group].push(
+                header
+            );
+
+        }
+
+    });
+
+
+    const detectedGroups =
+    Object.keys(measurementGroups);
+
+
+    if(!detectedGroups.length){
+
+        addDiagnostic(
+            "error",
+            "No recognizable audio measurement columns were found."
+        );
+
+    }
+    else{
+
+        addDiagnostic(
+            "success",
+            `Detected parameters: ${detectedGroups.join(", ")}`
+        );
+
+    }
+
+
+    records.forEach(
+        (row,index) => {
+
+            const unit =
+            createUnit(
+                row,
+                index,
+                identifiers
+            );
+
+
+            units.push(unit);
+
+        }
+    );
+
+
+    analyzeAllUnits();
+
+
+    addDiagnostic(
+        "success",
+        `${units.length} units loaded.`
+    );
+
+
+    populateStationFilter();
+
+    activeUnit =
+    units[0] || null;
+
+
+    renderAll();
+
+}
+
+
+/* =========================================================
+   COLLECT HEADERS
+========================================================= */
+
+function collectHeaders(records){
+
+    const headerSet =
+    new Set();
+
+
+    records.forEach(row => {
+
+        Object.keys(row)
+        .forEach(key => {
+
+            if(key){
+
+                headerSet.add(key);
+
+            }
+
+        });
+
+    });
+
+
+    return Array.from(headerSet);
+
+}
+
+
+/* =========================================================
+   IDENTIFIER COLUMN DETECTION
+========================================================= */
+
+function detectIdentifierColumns(headers){
+
+    let unit = null;
+
+    let station = null;
+
+
+    headers.forEach(header => {
+
+        const normalized =
+        normalizeName(header);
+
+
+        if(
+            !unit
+            &&
+            (
+                normalized === "PCBA"
+                ||
+                normalized === "SN"
+                ||
+                normalized === "SERIAL"
+                ||
+                normalized === "SERIALNUMBER"
+            )
+        ){
+
+            unit = header;
+
+        }
+
+
+        if(
+            !station
+            &&
+            (
+                normalized === "STATIONIP"
+                ||
+                normalized === "STATION"
+                ||
+                normalized === "IP"
+            )
+        ){
+
+            station = header;
+
+        }
+
+    });
+
+
+    return {
+        unit,
+        station
+    };
+
+}
+
+
+/* =========================================================
+   PARAMETER DETECTION
+========================================================= */
+
+function detectMeasurementGroup(header){
+
+    const value =
+    normalizeName(header);
+
+
+    /* MIC SEAL */
+
+    if(
+        value.includes("MICSEAL")
+        ||
+        value.includes("SEALMIC")
+    ){
+
+        return "MIC SEAL";
+
+    }
+
+
+    /* MIC FR */
+
+    if(
+        (
+            value.includes("MIC")
+            &&
+            (
+                value.includes("FR")
+                ||
+                value.includes("FREQUENCYRESPONSE")
+            )
+        )
+    ){
+
+        return "MIC FR";
+
+    }
+
+
+    /* MIC THD */
+
+    if(
+        value.includes("MIC")
+        &&
+        value.includes("THD")
+    ){
+
+        return "MIC THD";
+
+    }
+
+
+    /* SPEAKER FR */
+
+    if(
+        (
+            value.includes("SPK")
+            ||
+            value.includes("SPEAKER")
+        )
+        &&
+        (
+            value.includes("FR")
+            ||
+            value.includes("FREQUENCYRESPONSE")
+        )
+    ){
+
+        return "SPK FR";
+
+    }
+
+
+    /* SPEAKER RB */
+
+    if(
+        (
+            value.includes("SPK")
+            ||
+            value.includes("SPEAKER")
+        )
+        &&
+        (
+            value.includes("RB")
+            ||
+            value.includes("RUBBUZZ")
+        )
+    ){
+
+        return "SPK RB";
+
+    }
+
+
+    /* SPEAKER THD */
+
+    if(
+        (
+            value.includes("SPK")
+            ||
+            value.includes("SPEAKER")
+        )
+        &&
+        value.includes("THD")
+    ){
+
+        return "SPK THD";
+
+    }
+
+
+    return null;
+
+}
+
+
+/* =========================================================
+   CREATE UNIT
+========================================================= */
+
+function createUnit(
+    row,
+    index,
+    identifiers
+){
+
+    const id =
+
+        identifiers.unit
+        ?
+
+        (
+            row[
+                identifiers.unit
+            ]
+            ||
+            `ROW-${index + 1}`
+        )
+
+        :
+
+        `ROW-${index + 1}`;
+
+
+    const station =
+
+        identifiers.station
+
+        ?
+
+        (
+            row[
+                identifiers.station
+            ]
+            ||
+            "UNKNOWN"
+        )
+
+        :
+
+        "UNKNOWN";
+
+
+    const measurements =
+    {};
+
+
+    Object.entries(measurementGroups)
+    .forEach(
+        ([group,columns]) => {
+
+            measurements[group] =
+            [];
+
+
+            columns.forEach(column => {
+
+                const raw =
+                row[column];
+
+
+                const value =
+                parseMeasurement(raw);
+
+
+                if(
+                    value !== null
+                ){
+
+                    measurements[group].push({
+
+                        column,
+
+                        value,
+
+                        frequency:
+                        extractFrequency(column)
+
+                    });
+
+                }
+
+            });
+
+        }
+    );
+
+
+    return {
+
+        id:String(id),
+
+        station:String(station),
+
+        raw:row,
+
+        measurements,
+
+        status:"PASS",
+
+        ngDetails:[],
+
+        measurementCount:0
+
+    };
+
+}
+
+
+/* =========================================================
+   PARSE NUMBER
+========================================================= */
+
+function parseMeasurement(value){
+
+    if(
+        value === null
+        ||
+        value === undefined
+    ){
+
+        return null;
+
+    }
+
+
+    const cleaned =
+    String(value)
+
+    .trim()
+
+    .replace("%","")
+
+    .replace(/,/g,"");
+
+
+    if(
+        cleaned === ""
+    ){
+
+        return null;
+
+    }
+
+
+    const number =
+    Number(cleaned);
+
+
+    if(
+        Number.isNaN(number)
+    ){
+
+        return null;
+
+    }
+
+
+    return number;
+
+}
+
+
+/* =========================================================
+   EXTRACT FREQUENCY
+
+   Examples:
+
+   MIC_FR_100
+   SPK THD 1000Hz
+   MICSEAL_250
+
+========================================================= */
+
+function extractFrequency(header){
+
+    const match =
+    String(header)
+    .match(/(\d+(?:\.\d+)?)\s*(?:HZ)?/i);
+
+
+    if(match){
+
+        return Number(match[1]);
+
+    }
+
+
+    return null;
+
+}
+
+
+/* =========================================================
+   GET LIMITS
+========================================================= */
+
+function getLimits(
+    parameter,
+    frequency
+){
+
+    const modelSpecs =
+    MASTER_SPECS[selectedModel];
+
+
+    if(
+        !modelSpecs
+    ){
+
+        return {
+            ll:null,
+            ul:null
+        };
+
+    }
+
+
+    const specs =
+    modelSpecs[parameter];
+
+
+    if(
+        !specs
+    ){
+
+        return {
+            ll:null,
+            ul:null
+        };
+
+    }
+
+
+    return {
+
+        ll:
+        specs.defaultLL ?? null,
+
+        ul:
+        specs.defaultUL ?? null
+
+    };
+
+}
+
+
+/* =========================================================
+   ANALYZE UNITS
+========================================================= */
+
+function analyzeAllUnits(){
+
+    units.forEach(unit => {
+
+        unit.status = "PASS";
+
+        unit.ngDetails = [];
+
+        unit.measurementCount = 0;
+
+
+        Object.entries(unit.measurements)
+        .forEach(
+            ([parameter,values]) => {
+
+                values.forEach(point => {
+
+                    unit.measurementCount++;
+
+
+                    const limits =
+                    getLimits(
+                        parameter,
+                        point.frequency
+                    );
+
+
+                    let isNG =
+                    false;
+
+
+                    if(
+                        limits.ll !== null
+                        &&
+                        point.value < limits.ll
+                    ){
+
+                        isNG = true;
+
+                    }
+
+
+                    if(
+                        limits.ul !== null
+                        &&
+                        point.value > limits.ul
+                    ){
+
+                        isNG = true;
+
+                    }
+
+
+                    point.limits =
+                    limits;
+
+                    point.status =
+                    isNG
+                    ?
+                    "NG"
+                    :
+                    "PASS";
+
+
+                    if(isNG){
+
+                        unit.status =
+                        "NG";
+
+
+                        const frequencyText =
+                        point.frequency !== null
+                        ?
+                        ` @ ${point.frequency}Hz`
+                        :
+                        "";
+
+
+                        unit.ngDetails.push(
+
+                            `${parameter}${frequencyText}: ${point.value}`
+
+                        );
+
+                    }
+
+                });
+
+            }
+        );
+
+
+    });
+
+}
+
+
+/* =========================================================
+   STATION FILTER
+========================================================= */
+
+function populateStationFilter(){
+
+    const stations =
+    [
+        ...new Set(
+            units.map(
+                unit => unit.station
+            )
+        )
+    ];
+
+
+    const select =
+    document.getElementById(
+        "stationFilter"
+    );
+
+
+    select.innerHTML =
+    `<option value="ALL">
+        All Stations
+    </option>`;
+
+
+    stations
+    .sort()
+    .forEach(station => {
+
+        const option =
+        document.createElement("option");
+
+
+        option.value =
+        station;
+
+
+        option.textContent =
+        station;
+
+
+        select.appendChild(option);
+
+    });
+
+}
+
+
+/* =========================================================
+   FILTER EVENTS
+========================================================= */
+
+document
+.querySelectorAll(".filter-btn")
+.forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        document
+        .querySelectorAll(".filter-btn")
+        .forEach(btn =>
+            btn.classList.remove("active")
+        );
+
+
+        button.classList.add("active");
+
+
+        activeFilter =
+        button.dataset.filter;
+
+
+        renderUnitList();
+
+    });
+
+});
+
+
+document
+.getElementById("stationFilter")
+.addEventListener(
+    "change",
+    event => {
+
+        activeStation =
+        event.target.value;
+
+
+        renderUnitList();
+
+    }
+);
+
+
+document
+.getElementById("searchInput")
+.addEventListener(
+    "input",
+    () => {
+
+        renderUnitList();
+
+    }
+);
+
+
+/* =========================================================
+   GET FILTERED UNITS
+========================================================= */
+
+function getFilteredUnits(){
+
+    const search =
+    document
+    .getElementById("searchInput")
+    .value
+    .trim()
+    .toLowerCase();
+
+
+    const searchTerms =
+    search
+    ?
+    search.split(/[,\s;\n]+/)
+    .filter(Boolean)
+    :
+    [];
+
+
+    return units.filter(unit => {
+
+
+        /* STATUS */
+
+        if(
+            activeFilter !== "ALL"
+            &&
+            unit.status !== activeFilter
+        ){
+
+            return false;
+
+        }
+
+
+        /* STATION */
+
+        if(
+            activeStation !== "ALL"
+            &&
+            unit.station !== activeStation
+        ){
+
+            return false;
+
+        }
+
+
+        /* SEARCH */
+
+        if(searchTerms.length){
+
+            const target =
+            unit.id.toLowerCase();
+
+
+            const found =
+            searchTerms.some(term =>
+                target.includes(term)
+            );
+
+
+            if(!found){
+
+                return false;
+
+            }
+
+        }
+
+
+        return true;
+
+    });
+
+}
+
+
+/* =========================================================
+   RENDER UNIT LIST
+========================================================= */
+
+function renderUnitList(){
+
+    const container =
+    document.getElementById(
+        "unitList"
+    );
+
+
+    container.innerHTML = "";
+
+
+    const filtered =
+    getFilteredUnits();
+
+
+    filtered.forEach(
+        (unit,index) => {
+
+            const row =
+            document.createElement("div");
+
+
+            row.className =
+            "unit-row"
+            +
+            (
+                activeUnit === unit
+                ?
+                " active"
+                :
+                ""
+            );
+
+
+            row.innerHTML = `
+
+                <div>
+                    ${index + 1}
+                </div>
+
+                <div>
+                    ${escapeHTML(unit.id)}
+                </div>
+
+                <div>
+                    ${escapeHTML(unit.station)}
+                </div>
+
+                <div>
+
+                    <div
+                    class="status ${
+                        unit.status === "PASS"
+                        ?
+                        "pass"
+                        :
+                        "ng"
+                    }"
+                    >
+
+                    ${unit.status}
+
+                    </div>
+
+                </div>
+
+                ${
+                    unit.ngDetails.length
+                    ?
+
+                    `
+                    <div class="ng-details">
+
+                    ${escapeHTML(
+                        unit.ngDetails
+                        .slice(0,4)
+                        .join(" | ")
+                    )}
+
+                    ${
+                        unit.ngDetails.length > 4
+                        ?
+                        ` +${unit.ngDetails.length - 4} more`
+                        :
+                        ""
+                    }
+
+                    </div>
+                    `
+
+                    :
+
+                    ""
+
+                }
+
+            `;
+
+
+            row.addEventListener(
+                "click",
+                () => {
+
+                    activeUnit =
+                    unit;
+
+
+                    renderUnitList();
+
+                    renderUnitDetails();
+
+                }
+            );
+
+
+            container.appendChild(row);
+
+        }
+    );
+
+
+    if(!filtered.length){
+
+        container.innerHTML = `
+
+        <div
+        style="
+        padding:25px;
+        text-align:center;
+        color:#94a3b8;
+        "
+        >
+
+        No matching units found.
+
+        </div>
+
+        `;
+
+    }
+
+}
+
+
+/* =========================================================
+   RENDER SUMMARY
+========================================================= */
+
+function renderInfoBar(){
+
+    const total =
+    units.length;
+
+
+    const pass =
+    units.filter(
+        unit =>
+        unit.status === "PASS"
+    ).length;
+
+
+    const ng =
+    units.filter(
+        unit =>
+        unit.status === "NG"
+    ).length;
+
+
+    const stations =
+    new Set(
+        units.map(
+            unit => unit.station
+        )
+    ).size;
+
+
+    document
+    .getElementById("infoBar")
+    .innerHTML = `
+
+        <div class="info-item">
+
+            <span class="info-label">
+            TOTAL UNITS
+            </span>
+
+            <span class="info-value">
+            ${total}
+            </span>
+
+        </div>
+
+
+        <div class="info-item">
+
+            <span class="info-label">
+            PASS
+            </span>
+
+            <span class="info-value">
+            ${pass}
+            </span>
+
+        </div>
+
+
+        <div class="info-item">
+
+            <span class="info-label">
+            NG
+            </span>
+
+            <span class="info-value">
+            ${ng}
+            </span>
+
+        </div>
+
+
+        <div class="info-item">
+
+            <span class="info-label">
+            STATIONS
+            </span>
+
+            <span class="info-value">
+            ${stations}
+            </span>
+
+        </div>
+
+
+        <div class="info-item">
+
+            <span class="info-label">
+            PARAMETERS
+            </span>
+
+            <span class="info-value">
+            ${Object.keys(measurementGroups).length}
+            </span>
+
+        </div>
+
+    `;
+
+}
+
+
+/* =========================================================
+   UNIT DETAILS
+========================================================= */
+
+function renderUnitDetails(){
+
+    const container =
+    document.getElementById(
+        "unitDetails"
+    );
+
+
+    if(!activeUnit){
+
+        container.innerHTML =
+        "No unit selected.";
+
+        return;
+
+    }
+
+
+    let html = `
+
+    <div class="detail-header">
+
+        <div>
+
+            <h2 style="margin:0;">
+
+            ${escapeHTML(activeUnit.id)}
+
+            </h2>
+
+            <div
+            style="
+            color:#94a3b8;
+            margin-top:5px;
+            "
+            >
+
+            Station:
+            ${escapeHTML(activeUnit.station)}
+
+            </div>
+
+        </div>
+
+
+        <div
+        class="status ${
+            activeUnit.status === "PASS"
+            ?
+            "pass"
+            :
+            "ng"
+        }"
+        style="
+        padding:8px 15px;
+        font-size:12px;
+        "
+        >
+
+        ${activeUnit.status}
+
+        </div>
+
+    </div>
+
+
+    <table class="parameter-table">
+
+    <thead>
+
+    <tr>
+
+        <th>Parameter</th>
+
+        <th>Frequency</th>
+
+        <th>Value</th>
+
+        <th>LL</th>
+
+        <th>UL</th>
+
+        <th>Status</th>
+
+    </tr>
+
+    </thead>
+
+    <tbody>
+
+    `;
+
+
+    Object.entries(
+        activeUnit.measurements
+    )
+    .forEach(
+        ([parameter,points]) => {
+
+            points.forEach(point => {
+
+                html += `
+
+                <tr>
+
+                    <td>
+                    ${parameter}
+                    </td>
+
+                    <td>
+                    ${
+                        point.frequency !== null
+                        ?
+                        point.frequency + " Hz"
+                        :
+                        "-"
+                    }
+                    </td>
+
+                    <td>
+                    ${point.value}
+                    </td>
+
+                    <td>
+                    ${
+                        point.limits?.ll !== null
+                        &&
+                        point.limits?.ll !== undefined
+                        ?
+                        point.limits.ll
+                        :
+                        "-"
+                    }
+                    </td>
+
+                    <td>
+                    ${
+                        point.limits?.ul !== null
+                        &&
+                        point.limits?.ul !== undefined
+                        ?
+                        point.limits.ul
+                        :
+                        "-"
+                    }
+                    </td>
+
+                    <td>
+
+                        <span
+                        class="status ${
+                            point.status === "PASS"
+                            ?
+                            "pass"
+                            :
+                            "ng"
+                        }"
+                        >
+
+                        ${point.status}
+
+                        </span>
+
+                    </td>
+
+                </tr>
+
+                `;
+
+            });
+
+        }
+    );
+
+
+    html += `
+
+    </tbody>
+
+    </table>
+
+    `;
+
+
+    container.innerHTML =
+    html;
+
+}
+
+
+/* =========================================================
+   GRAPH RENDERING
+========================================================= */
+
+function renderGraphs(){
+
+    const grid =
+    document.getElementById(
+        "graphGrid"
+    );
+
+
+    grid.innerHTML = "";
+
+
+    Object.values(charts)
+    .forEach(chart => {
+
+        chart.destroy();
+
+    });
+
+
+    charts = {};
+
+
+    const parameters =
+    Object.keys(measurementGroups);
+
+
+    parameters.forEach(parameter => {
+
+        const dataPoints =
+        collectGraphPoints(parameter);
+
+
+        if(!dataPoints.length){
+
+            return;
+
+        }
+
+
+        const card =
+        document.createElement("div");
+
+
+        card.className =
+        "graph-card";
+
+
+        const chartId =
+        "chart_"
+        +
+        parameter
+        .replace(/\s/g,"_");
+
+
+        card.innerHTML = `
+
+        <div class="graph-header">
+
+            <div class="graph-title">
+
+            ${parameter}
+
+            </div>
+
+
+            <div class="graph-controls">
+
+                <button
+                data-action="reset"
+                data-chart="${chartId}"
+                >
+
+                Reset
+
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <div class="chart-container">
+
+        <canvas
+        id="${chartId}"
+        ></canvas>
+
+        </div>
+
+        `;
+
+
+        grid.appendChild(card);
+
+
+        const ctx =
+        document
+        .getElementById(chartId);
+
+
+        charts[chartId] =
+        createParameterChart(
+            ctx,
+            parameter,
+            dataPoints
+        );
+
+
+        card
+        .querySelector(
+            `[data-chart="${chartId}"]`
+        )
+        .addEventListener(
+            "click",
+            () => {
+
+                charts[chartId]
+                .resetZoom();
+
+            }
+        );
+
+    });
+
+
+    if(!parameters.length){
+
+        grid.innerHTML = `
+
+        <div
+        style="
+        color:#94a3b8;
+        padding:30px;
+        "
+        >
+
+        No graphable measurements detected.
+
+        </div>
+
+        `;
+
+    }
+
+}
+
+
+/* =========================================================
+   COLLECT GRAPH DATA
+========================================================= */
+
+function collectGraphPoints(parameter){
+
+    const points = [];
+
+
+    units.forEach(unit => {
+
+        const measurements =
+        unit.measurements[parameter]
+        ||
+        [];
+
+
+        measurements.forEach(point => {
+
+            points.push({
+
+                x:
+                point.frequency !== null
+                ?
+                point.frequency
+                :
+                points.length + 1,
+
+                y:
+                point.value,
+
+                status:
+                point.status,
+
+                unit:
+                unit.id,
+
+                station:
+                unit.station,
+
+                limits:
+                point.limits
+
+            });
+
+        });
+
+    });
+
+
+    return points;
+
+}
+
+
+/* =========================================================
+   CREATE CHART
+========================================================= */
+
+function createParameterChart(
+    canvas,
+    parameter,
+    dataPoints
+){
+
+    const measurementData =
+    dataPoints.map(point => ({
+
+        x:point.x,
+
+        y:point.y
+
+    }));
+
+
+    const limitMap =
+    {};
+
+
+    dataPoints.forEach(point => {
+
+        const key =
+        point.x;
+
+
+        if(
+            !limitMap[key]
+        ){
+
+            limitMap[key] = {
+
+                ll:
+                point.limits?.ll,
+
+                ul:
+                point.limits?.ul
+
+            };
+
+        }
+
+    });
+
+
+    const xValues =
+    Object.keys(limitMap)
+    .map(Number)
+    .sort((a,b)=>a-b);
+
+
+    const llData =
+    xValues
+    .map(x => ({
+
+        x,
+
+        y:
+        limitMap[x].ll
+
+    }))
+    .filter(
+        point =>
+        point.y !== null
+        &&
+        point.y !== undefined
+    );
+
+
+    const ulData =
+    xValues
+    .map(x => ({
+
+        x,
+
+        y:
+        limitMap[x].ul
+
+    }))
+    .filter(
+        point =>
+        point.y !== null
+        &&
+        point.y !== undefined
+    );
+
+
+    const datasets = [
+
+        {
+
+            label:parameter,
+
+            data:measurementData,
+
+            showLine:false,
+
+            pointRadius:3,
+
+            pointHoverRadius:6
+
+        }
+
+    ];
+
+
+    if(llData.length){
+
+        datasets.push({
+
+            label:"LL",
+
+            data:llData,
+
+            borderColor:"#ef4444",
+
+            borderWidth:2,
+
+            pointRadius:0,
+
+            showLine:true,
+
+            tension:0
+
+        });
+
+    }
+
+
+    if(ulData.length){
+
+        datasets.push({
+
+            label:"UL",
+
+            data:ulData,
+
+            borderColor:"#f59e0b",
+
+            borderWidth:2,
+
+            pointRadius:0,
+
+            showLine:true,
+
+            tension:0
+
+        });
+
+    }
+
+
+    return new Chart(
+        canvas,
+        {
+
+            type:"scatter",
+
+            data:{
+                datasets
+            },
+
+            options:{
+
+                responsive:true,
+
+                maintainAspectRatio:false,
+
+                interaction:{
+                    mode:"nearest",
+                    intersect:false
+                },
+
+                plugins:{
+
+                    legend:{
+                        labels:{
+                            color:"#cbd5e1"
+                        }
+                    },
+
+
+                    tooltip:{
+
+                        callbacks:{
+
+                            label(context){
+
+                                const point =
+                                dataPoints[
+                                    context.dataIndex
+                                ];
+
+
+                                if(
+                                    context.dataset.label === parameter
+                                    &&
+                                    point
+                                ){
+
+                                    return [
+
+                                        `Unit: ${point.unit}`,
+
+                                        `Station: ${point.station}`,
+
+                                        `Frequency: ${point.x} Hz`,
+
+                                        `Value: ${point.y}`,
+
+                                        `Status: ${point.status}`
+
+                                    ];
+
+                                }
+
+
+                                return
+                                `${context.dataset.label}: ${context.parsed.y}`;
+
+                            }
+
+                        }
+
+                    },
+
+
+                    zoom:{
+
+                        pan:{
+
+                            enabled:true,
+
+                            mode:"xy"
+
+                        },
+
+
+                        zoom:{
+
+                            wheel:{
+                                enabled:true
+                            },
+
+                            pinch:{
+                                enabled:true
+                            },
+
+                            drag:{
+                                enabled:true
+                            },
+
+                            mode:"xy"
+
+                        }
+
+                    }
+
+                },
+
+
+                scales:{
+
+                    x:{
+
+                        type:"linear",
+
+                        title:{
+                            display:true,
+                            text:"Frequency / Point",
+                            color:"#94a3b8"
+                        },
+
+                        ticks:{
+                            color:"#94a3b8"
+                        },
+
+                        grid:{
+                            color:"#243047"
+                        }
+
+                    },
+
+
+                    y:{
+
+                        title:{
+                            display:true,
+                            text:"Value",
+                            color:"#94a3b8"
+                        },
+
+                        ticks:{
+                            color:"#94a3b8"
+                        },
+
+                        grid:{
+                            color:"#243047"
+                        }
+
+                    }
+
+                }
+
+            }
+
+        }
+    );
+
+}
+
+
+/* =========================================================
+   STATION SUMMARY
+========================================================= */
+
+function renderStationSummary(){
+
+    const container =
+    document.getElementById(
+        "stationGrid"
+    );
+
+
+    container.innerHTML = "";
+
+
+    const stationMap =
+    {};
+
+
+    units.forEach(unit => {
+
+        if(
+            !stationMap[unit.station]
+        ){
+
+            stationMap[unit.station] =
+            [];
+
+        }
+
+
+        stationMap[unit.station]
+        .push(unit);
+
+    });
+
+
+    Object.entries(stationMap)
+    .forEach(
+        ([station,stationUnits]) => {
+
+            const total =
+            stationUnits.length;
+
+
+            const pass =
+            stationUnits.filter(
+                unit =>
+                unit.status === "PASS"
+            ).length;
+
+
+            const ng =
+            total - pass;
+
+
+            const yieldRate =
+            total
+            ?
+            (
+                pass / total * 100
+            ).toFixed(1)
+            :
+            0;
+
+
+            const card =
+            document.createElement("div");
+
+
+            card.className =
+            "station-card";
+
+
+            card.innerHTML = `
+
+            <h3>
+
+            ${escapeHTML(station)}
+
+            </h3>
+
+
+            <div class="station-stat">
+
+                <span>Total</span>
+
+                <strong>
+                ${total}
+                </strong>
+
+            </div>
+
+
+            <div class="station-stat">
+
+                <span>PASS</span>
+
+                <strong
+                style="color:#86efac;"
+                >
+
+                ${pass}
+
+                </strong>
+
+            </div>
+
+
+            <div class="station-stat">
+
+                <span>NG</span>
+
+                <strong
+                style="color:#fca5a5;"
+                >
+
+                ${ng}
+
+                </strong>
+
+            </div>
+
+
+            <div class="station-stat">
+
+                <span>Yield</span>
+
+                <strong>
+
+                ${yieldRate}%
+
+                </strong>
+
+            </div>
+
+            `;
+
+
+            container.appendChild(card);
+
+        }
+    );
+
+}
+
+
+/* =========================================================
+   VIEW SWITCHING
+========================================================= */
+
+document
+.querySelectorAll(".view-btn")
+.forEach(button => {
+
+    button.addEventListener(
+        "click",
+        () => {
+
+            document
+            .querySelectorAll(".view-btn")
+            .forEach(btn =>
+                btn.classList.remove("active")
+            );
+
+
+            button.classList.add("active");
+
+
+            const view =
+            button.dataset.view;
+
+
+            if(view === "unit"){
+
+                document
+                .getElementById("unitView")
+                .style.display =
+                "block";
+
+
+                document
+                .getElementById("stationView")
+                .style.display =
+                "none";
+
+            }
+            else{
+
+                document
+                .getElementById("unitView")
+                .style.display =
+                "none";
+
+
+                document
+                .getElementById("stationView")
+                .style.display =
+                "block";
+
+            }
+
+        }
+    );
+
+});
+
+
+/* =========================================================
+   DIAGNOSTICS
+========================================================= */
+
+function addDiagnostic(
+    type,
+    message
+){
+
+    diagnostics.push({
+
+        type,
+
+        message
+
+    });
+
+}
+
+
+function renderDiagnostics(){
+
+    const container =
+    document.getElementById(
+        "diagnosticsBody"
+    );
+
+
+    container.innerHTML =
+    diagnostics
+    .map(item => `
+
+        <div
+        class="diag-item diag-${item.type}"
+        >
+
+        ${
+            item.type === "success"
+            ?
+            "✓"
+            :
+            item.type === "warning"
+            ?
+            "⚠"
+            :
+            "✕"
+        }
+
+        ${escapeHTML(item.message)}
+
+        </div>
+
+    `)
+    .join("");
+
+}
+
+
+let diagnosticsOpen = true;
+
+
+document
+.getElementById("diagToggle")
+.addEventListener(
+    "click",
+    () => {
+
+        diagnosticsOpen =
+        !diagnosticsOpen;
+
+
+        document
+        .getElementById("diagnosticsBody")
+        .style.display =
+        diagnosticsOpen
+        ?
+        "block"
+        :
+        "none";
+
+    }
+);
+
+
+/* =========================================================
+   RENDER EVERYTHING
+========================================================= */
+
+function renderAll(){
+
+    renderInfoBar();
+
+    renderDiagnostics();
+
+    renderUnitList();
+
+    renderUnitDetails();
+
+    renderGraphs();
+
+    renderStationSummary();
+
+}
+
+
+/* =========================================================
+   SHOW APP
+========================================================= */
+
+function showApp(){
+
+    document
+    .getElementById("startScreen")
+    .style.display =
+    "none";
+
+
+    document
+    .getElementById("app")
+    .style.display =
+    "block";
+
+
+    document
+    .getElementById("modelBadge")
+    .textContent =
+    selectedModel
+    ||
+    "UNKNOWN";
+
+
+    renderAll();
+
+}
+
+
+/* =========================================================
+   BACK BUTTON / NEW ANALYSIS
+========================================================= */
+
+document
+.getElementById("backBtn")
+.addEventListener(
+    "click",
+    () => {
+
+        Object.values(charts)
+        .forEach(chart =>
+            chart.destroy()
+        );
+
+
+        charts = {};
+
+        units = [];
+
+        measurementGroups = {};
+
+        activeUnit = null;
+
+        diagnostics = [];
+
+        fileInput.value = "";
+
+
+        document
+        .getElementById("app")
+        .style.display =
+        "none";
+
+
+        document
+        .getElementById("startScreen")
+        .style.display =
+        "flex";
+
+
+        document
+        .getElementById("searchInput")
+        .value =
+        "";
+
+
+        activeFilter =
+        "ALL";
+
+
+        activeStation =
+        "ALL";
+
+
+        document
+        .querySelectorAll(".filter-btn")
+        .forEach(btn =>
+            btn.classList.remove("active")
+        );
+
+
+        document
+        .querySelector(
+            `.filter-btn[data-filter="ALL"]`
+        )
+        .classList.add("active");
+
+    }
+);
+
+
+/* =========================================================
+   SECURITY / HTML ESCAPE
+========================================================= */
+
+function escapeHTML(value){
+
+    return String(
+        value ?? ""
+    )
+
+    .replace(/&/g,"&amp;")
+
+    .replace(/</g,"&lt;")
+
+    .replace(/>/g,"&gt;")
+
+    .replace(/"/g,"&quot;")
+
+    .replace(/'/g,"&#039;");
+
+}
+
+
+/* =========================================================
+   CHART.JS REGISTRATION SAFETY
+========================================================= */
+
+if(
+    typeof ChartZoom !== "undefined"
+){
+
+    Chart.register(
+        ChartZoom
+    );
+
+}
+
+</script>
+
+</body>
+</html>
